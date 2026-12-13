@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#090f1c">
+  <title>Mythic+ Boosting | Fast Order</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="order.js" defer></script>
+</head>
+<body>
+  <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="cart" viewBox="0 0 24 24"><path d="M2 3h3l3 12h11l3-9H6M8 18h11"/><circle cx="9" cy="21" r="1"/><circle cx="18" cy="21" r="1"/></symbol>
+    <symbol id="arrow" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></symbol>
+  </svg>
+  <div class="scene" aria-hidden="true"><div class="art"></div><div class="portal"></div><div class="mist"></div><div class="sparks"></div></div>
+  <header class="topbar">
+    <div class="wrap topbar-inner">
+      <a class="brand" href="./"><img src="assets/crest.png" width="32" height="37" alt=""><span>Fast Order</span></a>
+      <nav aria-label="Main navigation"><a class="current" href="#configure">Mythic+ Boosting</a><a class="cart-link" href="#summary" aria-label="Your order"><svg><use href="#cart"/></svg></a></nav>
+    </div>
+  </header>
+  <main class="wrap">
+    <section class="hero" aria-labelledby="page-title">
+      <p class="eyebrow"><span></span> World of Warcraft</p>
+      <h1 id="page-title">Mythic+ <em>Boosting</em></h1>
+      <p>Build your Mythic+ run. Choose your key level, timing, loot traders, and dungeon type.</p>
+    </section>
+    <div class="layout">
+      <form class="panel configurator" id="configure">
+        <h2>Configure your run</h2>
+        <fieldset>
+          <legend class="sr-only">Mythic Key Level</legend>
+          <div class="field"><img src="assets/key.png" alt=""><div><h3>Mythic Key Level</h3><p>Choose a level from +7 to +22.</p></div></div>
+          <div class="choices levels" id="levels"></div>
+        </fieldset>
+        <fieldset>
+          <legend class="sr-only">Run Type</legend>
+          <div class="field"><img src="assets/timer.png" alt=""><div><h3>Run Type</h3><p>Choose whether the run is timed.</p></div></div>
+          <div class="choices pair">
+            <label><input type="radio" name="run" value="Timer" checked><span>Timer</span></label>
+            <label><input type="radio" name="run" value="Out of Timer"><span>Out of Timer</span></label>
+          </div>
+        </fieldset>
+        <fieldset>
+          <legend class="sr-only">Loot Trader</legend>
+          <div class="field"><img src="assets/loot.png" alt=""><div><h3>Loot Trader</h3><p>Choose how many loot traders you need.</p></div></div>
+          <div class="choices traders" id="traders"></div>
+        </fieldset>
+        <fieldset>
+          <legend class="sr-only">Dungeon Type</legend>
+          <div class="field"><img src="assets/portal.png" alt=""><div><h3>Dungeon Type</h3><p>Choose specific dungeons or a random run.</p></div></div>
+          <div class="choices pair">
+            <label><input type="radio" name="dungeon" value="Specific Dungeons" checked><span>Specific Dungeons</span></label>
+            <label><input type="radio" name="dungeon" value="Random"><span>Random</span></label>
+          </div>
+        </fieldset>
+        <section class="dungeon-picker" id="dungeon-picker" aria-labelledby="dungeon-picker-title" hidden>
+          <div class="dungeon-picker-heading">
+            <h3 id="dungeon-picker-title">Midnight Season 2 Dungeons</h3>
+            <output id="dungeon-progress" aria-live="polite"></output>
+          </div>
+          <p>Use + to add a run. You can repeat a dungeon or add Random runs.</p>
+          <div class="dungeon-grid" id="dungeon-grid"></div>
+        </section>
+      </form>
+      <aside class="panel summary" id="summary" aria-labelledby="summary-title">
+        <h2 id="summary-title"><span class="cart-mark"><svg aria-hidden="true"><use href="#cart"/></svg></span>Your Order</h2>
+        <div class="current-run">
+          <div class="draft-heading"><strong id="draft-title">+15</strong><small id="draft-options"></small></div>
+          <div class="run-actions">
+            <div class="quantity-field" id="run-quantity">
+              <span id="quantity-label">Quantity</span>
+              <div class="quantity" role="group" aria-labelledby="quantity-label">
+                <button type="button" id="less" aria-label="Decrease run quantity" disabled>−</button>
+                <output id="quantity" aria-label="Run quantity" aria-live="polite">1</output>
+                <button type="button" id="more" aria-label="Increase run quantity" disabled>+</button>
+              </div>
+            </div>
+            <button type="button" class="secondary add-run" id="add-run" disabled>Done</button>
+          </div>
+          <p class="draft-feedback" id="draft-feedback" role="status" hidden></p>
+          <div class="draft-subtotal"><span>Current run subtotal</span><strong id="run-price"></strong></div>
+        </div>
+        <p class="cart-empty" id="cart-empty">Press Done to add this run to your order.</p>
+        <ul class="order-lines" id="order-lines" aria-label="Added runs" hidden></ul>
+        <p class="sr-only" id="cart-status" role="status"></p>
+        <div class="total"><div>Total estimate<small>Sample pricing · USD</small></div><output id="price" aria-live="polite"></output></div>
+        <button type="button" class="purchase" id="place" disabled><svg aria-hidden="true"><use href="#cart"/></svg>Place Order<svg class="next" aria-hidden="true"><use href="#arrow"/></svg></button>
+        <p class="preview-note">Order preview only</p>
+      </aside>
+    </div>
+    <noscript><p>Enable JavaScript to configure your run and preview an order.</p></noscript>
+  </main>
+  <footer class="wrap"><span>Fast Order</span><span>World of Warcraft · Mythic+</span></footer>
+  <dialog class="panel" id="review" aria-labelledby="review-title">
+    <h2 id="review-title">Review your order</h2>
+    <p>This preview uses sample prices. No order has been submitted.</p>
+    <dl id="review-details"></dl>
+    <form method="dialog"><button class="secondary" autofocus>Back to configuration</button></form>
+  </dialog>
+</body>
+</html>
+
+
+
+
