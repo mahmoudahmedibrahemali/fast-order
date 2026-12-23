@@ -11,13 +11,12 @@
 <body>
   <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
     <symbol id="cart" viewBox="0 0 24 24"><path d="M2 3h3l3 12h11l3-9H6M8 18h11"/><circle cx="9" cy="21" r="1"/><circle cx="18" cy="21" r="1"/></symbol>
-    <symbol id="arrow" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></symbol>
   </svg>
   <div class="scene" aria-hidden="true"><div class="art"></div><div class="portal"></div><div class="mist"></div><div class="sparks"></div></div>
   <header class="topbar">
     <div class="wrap topbar-inner">
       <a class="brand" href="./"><img src="assets/crest.png" width="32" height="37" alt=""><span>Fast Order</span></a>
-      <nav aria-label="Main navigation"><a class="current" href="#configure">Mythic+ Boosting</a><a class="cart-link" href="#summary" aria-label="Your order"><svg><use href="#cart"/></svg></a></nav>
+      <nav aria-label="Main navigation"><a class="current" href="#configure">Mythic+ Boosting</a><a href="/dashboard?orders=1" class="account-link">My account</a><a class="cart-link" href="#summary" aria-label="Your order"><svg><use href="#cart"/></svg></a></nav>
     </div>
   </header>
   <main class="wrap">
@@ -28,18 +27,44 @@
     </section>
     <div class="layout">
       <form class="panel configurator" id="configure">
-        <h2>Configure your run</h2>
+        <div class="config-head">
+          <h2 id="config-title">Configure your run</h2>
+          <div class="quote" aria-live="polite">
+            <div class="quote-prices"><del id="old-price" hidden></del><output id="run-price"></output></div>
+            <small id="quote-label"></small>
+            <strong id="quote-saving" hidden></strong>
+          </div>
+        </div>
         <fieldset>
           <legend class="sr-only">Mythic Key Level</legend>
-          <div class="field"><img src="assets/key.png" alt=""><div><h3>Mythic Key Level</h3><p>Choose a level from +7 to +22.</p></div></div>
+          <div class="field"><img src="assets/key.png" alt=""><div><h3>Mythic Key Level</h3><p id="key-price"></p></div></div>
           <div class="choices levels" id="levels"></div>
+          <div class="bundle">
+            <div class="quantity-field" id="run-quantity">
+              <span id="quantity-label">Quantity</span>
+              <div class="quantity" role="group" aria-labelledby="quantity-label">
+                <button type="button" id="less" aria-label="Decrease run quantity" disabled>−</button>
+                <output id="quantity" aria-label="Run quantity" aria-live="polite">1</output>
+                <button type="button" id="more" aria-label="Increase run quantity" disabled>+</button>
+              </div>
+            </div>
+            <div class="packs" role="group" aria-label="Quick quantity">
+              <button type="button" data-keys="1">1 Key</button>
+              <button type="button" data-keys="4">4 Keys</button>
+              <button type="button" data-keys="8">8 Keys</button>
+            </div>
+            <div class="reward">
+              <div id="offer" role="status"></div>
+              <progress id="discount-progress" aria-label="Keys toward 25% off" max="4" value="1"></progress>
+            </div>
+          </div>
         </fieldset>
         <fieldset>
           <legend class="sr-only">Run Type</legend>
           <div class="field"><img src="assets/timer.png" alt=""><div><h3>Run Type</h3><p>Choose whether the run is timed.</p></div></div>
           <div class="choices pair">
-            <label><input type="radio" name="run" value="Timer" checked><span>Timer</span></label>
-            <label><input type="radio" name="run" value="Out of Timer"><span>Out of Timer</span></label>
+            <label><input type="radio" name="run" value="Out of Timer" checked><span>Out of Timer</span></label>
+            <label><input type="radio" name="run" value="Timer"><span>Timer <small>+10%</small></span></label>
           </div>
         </fieldset>
         <fieldset>
@@ -49,59 +74,53 @@
         </fieldset>
         <fieldset>
           <legend class="sr-only">Dungeon Type</legend>
-          <div class="field"><img src="assets/portal.png" alt=""><div><h3>Dungeon Type</h3><p>Choose specific dungeons or a random run.</p></div></div>
+          <div class="field"><img src="assets/portal.png" alt=""><div><h3>Dungeon Type</h3><p>Choosing a named dungeon adds the fee to all runs. Random-only groups pay no fee.</p></div></div>
           <div class="choices pair">
-            <label><input type="radio" name="dungeon" value="Specific Dungeons" checked><span>Specific Dungeons</span></label>
-            <label><input type="radio" name="dungeon" value="Random"><span>Random</span></label>
+            <label><input type="radio" name="dungeon" value="Random" checked><span>Random</span></label>
+            <label><input type="radio" name="dungeon" value="Specific Dungeons"><span>Specific Dungeons <small>+10%</small></span></label>
           </div>
+          <section class="dungeon-picker" id="dungeon-picker" aria-labelledby="dungeon-picker-title" hidden>
+            <div class="dungeon-picker-heading">
+              <h3 id="dungeon-picker-title">Midnight Season 2</h3>
+              <output id="dungeon-progress" aria-live="polite"></output>
+            </div>
+            <div class="dungeon-grid" id="dungeon-grid"></div>
+          </section>
         </fieldset>
-        <section class="dungeon-picker" id="dungeon-picker" aria-labelledby="dungeon-picker-title" hidden>
-          <div class="dungeon-picker-heading">
-            <h3 id="dungeon-picker-title">Midnight Season 2 Dungeons</h3>
-            <output id="dungeon-progress" aria-live="polite"></output>
-          </div>
-          <p>Use + to add a run. You can repeat a dungeon or add Random runs.</p>
-          <div class="dungeon-grid" id="dungeon-grid"></div>
-        </section>
+        <p class="draft-feedback" id="draft-feedback" role="status" hidden></p>
+        <button type="button" class="gold-button add-run" id="add-run" disabled>Done</button>
+        <button type="button" class="back" id="cancel-edit" hidden>Cancel edit</button>
       </form>
       <aside class="panel summary" id="summary" aria-labelledby="summary-title">
         <h2 id="summary-title"><span class="cart-mark"><svg aria-hidden="true"><use href="#cart"/></svg></span>Your Order</h2>
-        <div class="current-run">
-          <div class="draft-heading"><strong id="draft-title">+15</strong><small id="draft-options"></small></div>
-          <div class="run-actions">
-            <div class="quantity-field" id="run-quantity">
-              <span id="quantity-label">Quantity</span>
-              <div class="quantity" role="group" aria-labelledby="quantity-label">
-                <button type="button" id="less" aria-label="Decrease run quantity" disabled>−</button>
-                <output id="quantity" aria-label="Run quantity" aria-live="polite">1</output>
-                <button type="button" id="more" aria-label="Increase run quantity" disabled>+</button>
-              </div>
-            </div>
-            <button type="button" class="secondary add-run" id="add-run" disabled>Done</button>
-          </div>
-          <p class="draft-feedback" id="draft-feedback" role="status" hidden></p>
-          <div class="draft-subtotal"><span>Current run subtotal</span><strong id="run-price"></strong></div>
-        </div>
-        <p class="cart-empty" id="cart-empty">Press Done to add this run to your order.</p>
+        <p class="cart-empty" id="cart-empty">Choose your options and press Done to add a run.</p>
         <ul class="order-lines" id="order-lines" aria-label="Added runs" hidden></ul>
         <p class="sr-only" id="cart-status" role="status"></p>
-        <div class="total"><div>Total estimate<small>Sample pricing · USD</small></div><output id="price" aria-live="polite"></output></div>
-        <button type="button" class="purchase" id="place" disabled><svg aria-hidden="true"><use href="#cart"/></svg>Place Order<svg class="next" aria-hidden="true"><use href="#arrow"/></svg></button>
-        <p class="preview-note">Order preview only</p>
+        <p class="preview-note" id="save-status" hidden></p>
+        <div id="savings" class="savings" hidden></div>
+        <div class="total"><div>Total estimate<small>EU base rates · USD</small></div><output id="price" aria-live="polite"></output></div>
+        <button type="button" class="gold-button purchase" id="place" aria-haspopup="dialog" disabled><svg aria-hidden="true"><use href="#cart"/></svg>Review order</button>
+        <p class="preview-note">Self-play · Order tracking<br><a class="policy-link" href="policies.html#refunds" target="_blank" rel="noopener">Cancellations &amp; refunds (new tab)</a></p>
       </aside>
     </div>
     <noscript><p>Enable JavaScript to configure your run and preview an order.</p></noscript>
   </main>
-  <footer class="wrap"><span>Fast Order</span><span>World of Warcraft · Mythic+</span></footer>
+  <footer class="wrap"><span>Fast Order</span>
+    <a class="policy-link" href="policies.html#privacy">Privacy</a>
+    <a class="policy-link" href="policies.html#refunds">Cancellations &amp; refunds</a>
+    <a class="policy-link" href="policies.html#delivery">Delivery</a>
+    <a class="policy-link" href="policies.html#terms">Terms of use</a>
+    <a class="policy-link" href="policies.html#support">Contact &amp; support</a>
+  </footer>
   <dialog class="panel" id="review" aria-labelledby="review-title">
-    <h2 id="review-title">Review your order</h2>
-    <p>This preview uses sample prices. No order has been submitted.</p>
-    <dl id="review-details"></dl>
-    <form method="dialog"><button class="secondary" autofocus>Back to configuration</button></form>
+    <h2 id="review-title">Order summary</h2>
+    <ul class="order-lines" id="review-lines"></ul>
+    <div id="review-savings" class="savings" hidden></div>
+    <div class="total">Total USD<output id="review-total"></output></div>
+    <button type="button" class="gold-button" id="checkout">Continue to checkout</button><button type="button" class="back" id="copy" autofocus>Copy Estimate</button>
+    <p class="preview-note" id="copy-status" role="status">Copy this estimate for your records.</p>
+    <textarea readonly id="copy-text" aria-label="Estimate to copy" hidden></textarea>
+    <form method="dialog"><button class="back">Back to configuration</button></form>
   </dialog>
 </body>
 </html>
-
-
-
-
