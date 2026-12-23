@@ -126,6 +126,7 @@ export default function Checkout() {
                   } else {
                     setReceipt({ id: result.id, status: "Paid", demo: true });
                     setOrder(result.id);
+                    setBusy(false);
                   }
                 } catch (err) {
                   setError((err as Error).message);
