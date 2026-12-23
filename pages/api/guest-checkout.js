@@ -1,5 +1,6 @@
 import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { binanceReady, binancePay } from "../../lib/binance-pay.mjs";
+import { createRedotPayment, redotPayReady } from "../../lib/redotpay.mjs";
 import { transaction, demo, guestDemo, local } from "../../lib/db.mjs";
 import { perform } from "../../lib/business.mjs";
 import { ensure, integer } from "../../lib/quote.mjs";
@@ -41,14 +42,15 @@ async function checkPayment(order) {
 export default async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
   const origin = new URL(process.env.APP_URL || "http://127.0.0.1:3000").origin;
-  const ready = !guestDemo && !local && binanceReady() && origin.startsWith("https:");
-  const testPayment = guestDemo || (!ready && demo);
+  const live = !guestDemo && !local && origin.startsWith("https:");
+  const methods = { binance: live && binanceReady(), redotpay: live && redotPayReady() };
+  const testPayment = guestDemo || demo;
   try {
     ensure(req.method === "POST" && req.headers.host === new URL(origin).host, "Invalid request");
     if (req.query.notify) {
       const [rawId, key] = String(req.query.notify).split(".");
       const id = integer(Number(rawId), 1, 2147483647);
-      ensure(ready && hex(key) && timingSafeEqual(Buffer.from(key), Buffer.from(callbackKey(id))));
+      ensure(methods.binance && hex(key) && timingSafeEqual(Buffer.from(key), Buffer.from(callbackKey(id))));
       const [order] = await transaction((q) =>
         q("select id,status,data from orders where id=$1", id),
       );
@@ -66,7 +68,7 @@ export default async function handler(req, res) {
           (origin.startsWith("https:") ? "; Secure" : ""));
       const quote = await transaction((q) => perform(q, { role: "customer" },
         { ...req.body, credit: false }));
-      return res.json({ ...quote, available: ready || testPayment, demo: testPayment });
+      return res.json({ ...quote, available: methods.binance || methods.redotpay || testPayment, demo: testPayment, methods });
     }
     ensure(hex(guest), "Review your order first");
     const email = createHash("sha256").update(guest).digest("hex") + "@guest.invalid";
@@ -78,12 +80,16 @@ export default async function handler(req, res) {
       ));
       ensure(order, "Order unavailable in this browser");
       const status = await checkPayment(order);
+      const payment = order.data.redotpay ?? order.data.binance;
       return res.json({
         id, status, demo: !!order.data.simulated,
-        checkoutUrl: status === "Pending payment" ? order.data.binance?.checkoutUrl : undefined,
+        checkoutUrl: status === "Pending payment" ? payment?.checkoutUrl : undefined,
+        provider: order.data.redotpay ? "RedotPay" : "Binance Pay",
       });
     }
-    ensure(action === "create" && (ready || testPayment), "Online payment is currently unavailable");
+    const provider = req.body.provider ?? "binance";
+    ensure(action === "create" && ["binance", "redotpay"].includes(provider) &&
+      (testPayment || methods[provider]), "Online payment is currently unavailable");
     ensure(!req.body.mode || req.body.mode === (testPayment ? "test" : "live"), "Payment mode changed. Reload checkout to review your order.");
     ensure(hex(req.body.request), "Invalid order reference");
     ensure(Number.isSafeInteger(req.body.total) && req.body.total > 0, "Review your order total");
@@ -92,11 +98,18 @@ export default async function handler(req, res) {
         "insert into members(email,role,name,enabled) values($1,'customer','Guest',false) on conflict(email) do update set email=excluded.email returning id",
         email,
       );
-      const [existing] = await q("select id,status,data from orders where request=$1", buyer.id + "-" + req.body.request);
-      if (existing) return existing;
+      const [existing] = await q("select id,buyer,status,data from orders where request=$1", buyer.id + "-" + req.body.request);
+      if (existing) {
+        ensure(testPayment || (existing.data.provider ?? "binance") === provider,
+          "This order already uses another payment method.");
+        return existing;
+      }
       const { id } = await perform(q, { ...buyer, role: "customer", guest: true },
         { ...req.body, credit: false }, testPayment);
-      const [created] = await q("select id,status,data from orders where id=$1", id);
+      const [created] = await q(
+        "update orders set data=data || $1::jsonb where id=$2 returning id,buyer,status,data",
+        JSON.stringify({ provider }), id,
+      );
       return created;
     }, true);
     if (order.data.simulated) return res.json({ id: order.id, demo: true });
@@ -104,6 +117,15 @@ export default async function handler(req, res) {
 
     const trade = createHash("sha256").update(guest + req.body.request).digest("hex").slice(0, 32);
     const returnUrl = origin + "/checkout?order=" + order.id;
+    if (provider === "redotpay") {
+      const payment = order.data.redotpay ?? await createRedotPayment({
+        trade: "R" + trade.slice(1), buyer: order.buyer, total: order.data.total, returnUrl,
+      });
+      if (!order.data.redotpay)
+        await transaction((q) => q("update orders set data=data || $1::jsonb where id=$2",
+          JSON.stringify({ redotpay: payment }), order.id), true);
+      return res.json({ id: order.id, checkoutUrl: payment.checkoutUrl });
+    }
     const payment = order.data.binance ?? await binancePay("v3/order", {
       env: { terminalType: "WEB" },
       merchantTradeNo: trade,

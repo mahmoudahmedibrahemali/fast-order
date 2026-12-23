@@ -1,0 +1,40 @@
+services:
+  web:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql://fastorder:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD to a random hex value}@db/fastorder
+      DEMO_AUTO_PAY: "0"
+      GUEST_CHECKOUT_DEMO: "0"
+    depends_on:
+      db:
+        condition: service_healthy
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: fastorder
+      POSTGRES_DB: fastorder
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD to a random hex value}
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "fastorder", "-d", "fastorder"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    volumes:
+      - postgres:/var/lib/postgresql/data
+  https:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    command: ["caddy", "reverse-proxy", "--from", "${APP_URL:?Set APP_URL to the public HTTPS URL}", "--to", "web:3000"]
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - caddy-data:/data
+      - caddy-config:/config
+volumes:
+  postgres:
+  caddy-data:
+  caddy-config:

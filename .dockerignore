@@ -1,0 +1,14 @@
+**
+!package.json
+!package-lock.json
+!next.config.mjs
+!next-env.d.ts
+!tsconfig.json
+!index.html
+!policies.html
+!order.js
+!styles.css
+!portal.css
+!assets/**
+!lib/**
+!pages/**

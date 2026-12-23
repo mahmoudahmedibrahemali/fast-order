@@ -6,8 +6,8 @@ const cartKey = "fast-order.mythic.cart.v1";
 const money = (cents: number) => (cents / 100).toFixed(2);
 
 type Group = { quantity: number; counts?: [string, number][] };
-type Bill = { total: number; available: boolean; demo: boolean; items: { title: string }[] };
-type Receipt = { id: number; status: string; demo: boolean; checkoutUrl?: string };
+type Bill = { total: number; available: boolean; demo: boolean; methods: { binance: boolean; redotpay: boolean }; items: { title: string }[] };
+type Receipt = { id: number; status: string; demo: boolean; checkoutUrl?: string; provider?: string };
 type PaymentPreview = {
   provider: "Binance Pay" | "RedotPay";
   data: Record<string, FormDataEntryValue>;
@@ -82,7 +82,7 @@ export default function Checkout() {
     if (order && receipt?.id !== order) void refreshOrder(order);
   }, [order]);
 
-  async function placeOrder(data: Record<string, FormDataEntryValue>) {
+  async function placeOrder(data: Record<string, FormDataEntryValue>, provider: "binance" | "redotpay") {
     if (!bill?.available || busy) return;
     request.current ||= crypto.randomUUID().replaceAll("-", "");
     setBusy(true);
@@ -90,7 +90,7 @@ export default function Checkout() {
     try {
       const result = await checkoutApi<{ id: number; checkoutUrl?: string }>({
         action: "create", groups, region, code, ...data, total: bill.total,
-        request: request.current, mode: bill.demo ? "test" : "live",
+        request: request.current, mode: bill.demo ? "test" : "live", provider,
       });
       history.replaceState({}, "", "/checkout?order=" + result.id);
       if (result.checkoutUrl) {
@@ -124,7 +124,7 @@ export default function Checkout() {
             <h2>Order #{order}</h2>
             <p role="status">{busy ? "Checking payment…" : receipt?.status}</p>
             {receipt?.demo && <p>Test payment. No funds were collected.</p>}
-            {receipt?.checkoutUrl && <a className="gold-button checkout-action" href={receipt.checkoutUrl}>Continue to Binance Pay</a>}
+            {receipt?.checkoutUrl && <a className="gold-button checkout-action" href={receipt.checkoutUrl}>Continue to {receipt.provider ?? "payment"}</a>}
             <button className="gold-button" disabled={busy} onClick={() => void refreshOrder(order)}>Refresh payment status</button>
           </section>
         ) : groups.length ? (
@@ -144,7 +144,8 @@ export default function Checkout() {
               </div>
               <p>Review the amount, then confirm to see your test receipt.</p>
               <p className="total">Amount <output>{money(bill.total)} <small>USDT (simulated)</small></output></p>
-              <button autoFocus className="gold-button" disabled={busy} onClick={() => void placeOrder(preview.data)}>
+              <button autoFocus className="gold-button" disabled={busy}
+                onClick={() => void placeOrder(preview.data, preview.provider === "RedotPay" ? "redotpay" : "binance")}>
                 {busy ? "Confirming…" : "Confirm test payment"}
               </button>
               <button type="button" className="back" disabled={busy} onClick={() => {
@@ -159,7 +160,7 @@ export default function Checkout() {
               {groups.map((group, index) => (
                 <p key={index}>{group.quantity} × {bill?.items[index]?.title ?? "Mythic+ run"}</p>
               ))}
-              {bill && <p className="total">Total <output>{money(bill.total)} <small>{bill.demo ? "USD (test)" : "USDT"}</small></output></p>}
+              {bill && <p className="total">Total <output>{money(bill.total)} <small>{bill.demo ? "USD (test)" : bill.methods.redotpay ? "USD" : "USDT"}</small></output></p>}
               {bill && !bill.available && <p>Online payment is currently unavailable.</p>}
             </section>
             <section className="panel checkout-fields">
@@ -168,15 +169,16 @@ export default function Checkout() {
                 event.preventDefault();
                 if (!bill?.available || busy) return;
                 const data = Object.fromEntries(new FormData(event.currentTarget));
+                const provider = (event.nativeEvent as SubmitEvent).submitter?.getAttribute("data-gateway") === "redotpay" ||
+                  (!bill.demo && !bill.methods.binance) ? "redotpay" : "binance";
                 if (bill.demo) {
-                  const submitter = (event.nativeEvent as SubmitEvent).submitter;
                   setError("");
                   setPreview({
-                    provider: submitter?.getAttribute("data-gateway") === "redotpay" ? "RedotPay" : "Binance Pay",
+                    provider: provider === "redotpay" ? "RedotPay" : "Binance Pay",
                     data,
                   });
                 } else {
-                  void placeOrder(data);
+                  void placeOrder(data, provider);
                 }
               }}>
                 <fieldset className="checkout-fields" disabled={busy}>
@@ -186,12 +188,14 @@ export default function Checkout() {
                   <label>Faction <select name="faction"><option>Horde</option><option>Alliance</option></select></label>
                   <label>BattleTag <input name="battleTag" required maxLength={64} pattern="[^#\s]+#[0-9]{4,}" title="Enter your BattleTag, for example Hero#1234" placeholder="Hero#1234" /></label>
                   <label>Coupon <input value={code} maxLength={24} onChange={(e) => { setBill(undefined); setCode(e.target.value); }} /></label>
-                  <button className="gold-button" disabled={!bill?.available}>
-                    {bill?.demo ? "Preview Binance Pay" : "Pay with Binance Pay"}
-                  </button>
-                  {bill?.demo && (
+                  {(!bill || bill.demo || bill.methods.binance) && (
+                    <button className="gold-button" disabled={!bill?.available}>
+                      {bill?.demo ? "Preview Binance Pay" : "Pay with Binance Pay"}
+                    </button>
+                  )}
+                  {(bill?.demo || bill?.methods.redotpay) && (
                     <button className="redotpay-preview-button" type="submit" data-gateway="redotpay">
-                      Preview RedotPay
+                      {bill.demo ? "Preview RedotPay" : "Pay with RedotPay"}
                     </button>
                   )}
                 </fieldset>
