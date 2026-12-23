@@ -218,3 +218,11 @@ dialog button { width: 100%; margin-top: 18px; }
 @media (min-width: 801px) {
   .checkout-layout { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+.checkout-layout[hidden] { display: none; }
+.checkout-payment-preview { max-width: 460px; margin-inline: auto; background: var(--panel); text-align: center; }
+.checkout-payment-preview .payment-preview-label { margin-bottom: 6px; color: var(--gold); font-size: 13px; font-weight: 700; }
+.payment-preview-code { display: grid; justify-items: center; gap: 8px; padding: 18px; }
+.payment-preview-code svg { width: 102px; height: 102px; padding: 10px; border-radius: 8px; background: #f5f6fa; color: #161b24; stroke-width: 1.25; }
+.payment-preview-code span { font-size: 13px; color: var(--muted); }
+.checkout-payment-preview .back { justify-self: center; }

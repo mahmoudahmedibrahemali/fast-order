@@ -83,6 +83,7 @@ test("guest checkout keeps payment status private and retries the same order", a
     total: quote.data.total,
   };
   assert.equal((await send({ ...purchase, total: 1 })).ok, false);
+  assert.equal((await send({ ...purchase, mode: "live" })).ok, false);
   const order = await send(purchase);
   assert.equal(order.ok, true, order.data.error);
   assert.deepEqual((await send(purchase)).data, order.data);
@@ -265,7 +266,13 @@ test("mobile storefront, login, checkout and dashboard", async () => {
     await p.waitForURL(origin + "/checkout");
     await p.selectOption("[name=faction]", "Alliance");
     await p.fill("[name=battleTag]", "Hero#1245");
-    await p.getByRole("button", { name: "Place test order" }).click();
+    await p.getByRole("button", { name: "Preview Binance Pay" }).click();
+    await p.getByRole("heading", { name: "Binance Pay preview" }).waitFor();
+    assert.equal(new URL(p.url()).searchParams.has("order"), false);
+    await p.getByRole("button", { name: "Back to checkout" }).click();
+    assert.equal(await p.locator("[name=battleTag]").inputValue(), "Hero#1245");
+    await p.getByRole("button", { name: "Preview Binance Pay" }).click();
+    await p.getByRole("button", { name: "Confirm test payment" }).click();
     await p.getByText("Paid", { exact: true }).waitFor();
     assert.ok(await p.evaluate(() => document.body.scrollWidth <= innerWidth));
     await p.screenshot({ path: ".data/check.png" });

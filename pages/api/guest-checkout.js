@@ -84,6 +84,7 @@ export default async function handler(req, res) {
       });
     }
     ensure(action === "create" && (ready || testPayment), "Online payment is currently unavailable");
+    ensure(!req.body.mode || req.body.mode === (testPayment ? "test" : "live"), "Payment mode changed. Reload checkout to review your order.");
     ensure(hex(req.body.request), "Invalid order reference");
     ensure(Number.isSafeInteger(req.body.total) && req.body.total > 0, "Review your order total");
     const order = await transaction(async (q) => {

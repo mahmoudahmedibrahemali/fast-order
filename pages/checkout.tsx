@@ -1,4 +1,5 @@
 import Head from "next/head";
+import { QrCode } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 const cartKey = "fast-order.mythic.cart.v1";
@@ -28,6 +29,7 @@ export default function Checkout() {
   const [order, setOrder] = useState<number>();
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [preview, setPreview] = useState<Record<string, FormDataEntryValue>>();
   const request = useRef("");
 
   useEffect(() => {
@@ -76,6 +78,30 @@ export default function Checkout() {
     if (order && receipt?.id !== order) void refreshOrder(order);
   }, [order]);
 
+  async function placeOrder(data: Record<string, FormDataEntryValue>) {
+    if (!bill?.available || busy) return;
+    request.current ||= crypto.randomUUID().replaceAll("-", "");
+    setBusy(true);
+    setError("");
+    try {
+      const result = await checkoutApi<{ id: number; checkoutUrl?: string }>({
+        action: "create", groups, region, code, ...data, total: bill.total,
+        request: request.current, mode: bill.demo ? "test" : "live",
+      });
+      history.replaceState({}, "", "/checkout?order=" + result.id);
+      if (result.checkoutUrl) {
+        location.assign(result.checkoutUrl);
+      } else {
+        setReceipt({ id: result.id, status: "Paid", demo: true });
+        setOrder(result.id);
+        setBusy(false);
+      }
+    } catch (err) {
+      setError((err as Error).message);
+      setBusy(false);
+    }
+  }
+
   return (
     <>
       <Head><title>Guest checkout | Fast Order</title><link rel="stylesheet" href="/styles.css" /></Head>
@@ -98,7 +124,29 @@ export default function Checkout() {
             <button className="gold-button" disabled={busy} onClick={() => void refreshOrder(order)}>Refresh payment status</button>
           </section>
         ) : groups.length ? (
-          <div className="layout checkout-layout">
+          <>
+          {preview && bill?.demo && (
+            <section className="panel checkout-fields checkout-payment-preview" aria-labelledby="payment-preview-title">
+              <header>
+                <p className="payment-preview-label">Simulation</p>
+                <h2 id="payment-preview-title">Binance Pay preview</h2>
+              </header>
+              <div className="payment-preview-code">
+                <QrCode aria-hidden="true" />
+                <span>QR code placeholder</span>
+              </div>
+              <p>Review the amount, then confirm to see your test receipt.</p>
+              <p className="total">Amount <output>{money(bill.total)} <small>USDT (simulated)</small></output></p>
+              <button autoFocus className="gold-button" disabled={busy} onClick={() => void placeOrder(preview)}>
+                {busy ? "Confirming…" : "Confirm test payment"}
+              </button>
+              <button type="button" className="back" disabled={busy} onClick={() => {
+                setPreview(undefined);
+                setError("");
+              }}>Back to checkout</button>
+            </section>
+          )}
+          <div className="layout checkout-layout" hidden={!!preview}>
             <section className="panel checkout-fields">
               <h2>Order summary</h2>
               {groups.map((group, index) => (
@@ -109,28 +157,15 @@ export default function Checkout() {
             </section>
             <section className="panel checkout-fields">
               <h2>Delivery details</h2>
-              <form onSubmit={async (event) => {
+              <form onSubmit={(event) => {
                 event.preventDefault();
                 if (!bill?.available || busy) return;
                 const data = Object.fromEntries(new FormData(event.currentTarget));
-                request.current ||= crypto.randomUUID().replaceAll("-", "");
-                setBusy(true);
-                setError("");
-                try {
-                  const result = await checkoutApi<{ id: number; checkoutUrl?: string }>({
-                    action: "create", groups, region, code, ...data, total: bill.total, request: request.current,
-                  });
-                  history.replaceState({}, "", "/checkout?order=" + result.id);
-                  if (result.checkoutUrl) {
-                    location.assign(result.checkoutUrl);
-                  } else {
-                    setReceipt({ id: result.id, status: "Paid", demo: true });
-                    setOrder(result.id);
-                    setBusy(false);
-                  }
-                } catch (err) {
-                  setError((err as Error).message);
-                  setBusy(false);
+                if (bill.demo) {
+                  setError("");
+                  setPreview(data);
+                } else {
+                  void placeOrder(data);
                 }
               }}>
                 <fieldset className="checkout-fields" disabled={busy}>
@@ -138,15 +173,16 @@ export default function Checkout() {
                     <option>EU</option><option>US</option>
                   </select></label>
                   <label>Faction <select name="faction"><option>Horde</option><option>Alliance</option></select></label>
-                  <label>BattleTag <input name="battleTag" required maxLength={64} placeholder="Hero#1234" /></label>
+                  <label>BattleTag <input name="battleTag" required maxLength={64} pattern="[^#\s]+#[0-9]{4,}" title="Enter your BattleTag, for example Hero#1234" placeholder="Hero#1234" /></label>
                   <label>Coupon <input value={code} maxLength={24} onChange={(e) => { setBill(undefined); setCode(e.target.value); }} /></label>
                   <button className="gold-button" disabled={!bill?.available}>
-                    {bill?.demo ? "Place test order" : "Pay with Binance Pay"}
+                    {bill?.demo ? "Preview Binance Pay" : "Pay with Binance Pay"}
                   </button>
                 </fieldset>
               </form>
             </section>
           </div>
+          </>
         ) : <p>Your cart is empty.</p>}
       </main>
     </>
