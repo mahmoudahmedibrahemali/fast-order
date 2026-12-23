@@ -271,7 +271,9 @@ test("mobile storefront, login, checkout and dashboard", async () => {
     assert.equal(new URL(p.url()).searchParams.has("order"), false);
     await p.getByRole("button", { name: "Back to checkout" }).click();
     assert.equal(await p.locator("[name=battleTag]").inputValue(), "Hero#1245");
-    await p.getByRole("button", { name: "Preview Binance Pay" }).click();
+    await p.getByRole("button", { name: "Preview RedotPay" }).click();
+    await p.getByRole("heading", { name: "RedotPay preview" }).waitFor();
+    await p.getByText("Crypto wallet (simulated)", { exact: true }).waitFor();
     await p.getByRole("button", { name: "Confirm test payment" }).click();
     await p.getByText("Paid", { exact: true }).waitFor();
     assert.ok(await p.evaluate(() => document.body.scrollWidth <= innerWidth));

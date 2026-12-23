@@ -1,5 +1,5 @@
 import Head from "next/head";
-import { QrCode } from "lucide-react";
+import { QrCode, Wallet } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
 const cartKey = "fast-order.mythic.cart.v1";
@@ -8,6 +8,10 @@ const money = (cents: number) => (cents / 100).toFixed(2);
 type Group = { quantity: number; counts?: [string, number][] };
 type Bill = { total: number; available: boolean; demo: boolean; items: { title: string }[] };
 type Receipt = { id: number; status: string; demo: boolean; checkoutUrl?: string };
+type PaymentPreview = {
+  provider: "Binance Pay" | "RedotPay";
+  data: Record<string, FormDataEntryValue>;
+};
 
 async function checkoutApi<T>(data: object): Promise<T> {
   const response = await fetch("/api/guest-checkout", {
@@ -29,7 +33,7 @@ export default function Checkout() {
   const [order, setOrder] = useState<number>();
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const [preview, setPreview] = useState<Record<string, FormDataEntryValue>>();
+  const [preview, setPreview] = useState<PaymentPreview>();
   const request = useRef("");
 
   useEffect(() => {
@@ -129,15 +133,18 @@ export default function Checkout() {
             <section className="panel checkout-fields checkout-payment-preview" aria-labelledby="payment-preview-title">
               <header>
                 <p className="payment-preview-label">Simulation</p>
-                <h2 id="payment-preview-title">Binance Pay preview</h2>
+                <h2 id="payment-preview-title">{preview.provider} preview</h2>
               </header>
               <div className="payment-preview-code">
-                <QrCode aria-hidden="true" />
-                <span>QR code placeholder</span>
+                {preview.provider === "RedotPay" ? (
+                  <><Wallet aria-hidden="true" /><span>Crypto wallet (simulated)</span></>
+                ) : (
+                  <><QrCode aria-hidden="true" /><span>QR code placeholder</span></>
+                )}
               </div>
               <p>Review the amount, then confirm to see your test receipt.</p>
               <p className="total">Amount <output>{money(bill.total)} <small>USDT (simulated)</small></output></p>
-              <button autoFocus className="gold-button" disabled={busy} onClick={() => void placeOrder(preview)}>
+              <button autoFocus className="gold-button" disabled={busy} onClick={() => void placeOrder(preview.data)}>
                 {busy ? "Confirming…" : "Confirm test payment"}
               </button>
               <button type="button" className="back" disabled={busy} onClick={() => {
@@ -162,8 +169,12 @@ export default function Checkout() {
                 if (!bill?.available || busy) return;
                 const data = Object.fromEntries(new FormData(event.currentTarget));
                 if (bill.demo) {
+                  const submitter = (event.nativeEvent as SubmitEvent).submitter;
                   setError("");
-                  setPreview(data);
+                  setPreview({
+                    provider: submitter?.getAttribute("data-gateway") === "redotpay" ? "RedotPay" : "Binance Pay",
+                    data,
+                  });
                 } else {
                   void placeOrder(data);
                 }
@@ -178,6 +189,11 @@ export default function Checkout() {
                   <button className="gold-button" disabled={!bill?.available}>
                     {bill?.demo ? "Preview Binance Pay" : "Pay with Binance Pay"}
                   </button>
+                  {bill?.demo && (
+                    <button className="redotpay-preview-button" type="submit" data-gateway="redotpay">
+                      Preview RedotPay
+                    </button>
+                  )}
                 </fieldset>
               </form>
             </section>

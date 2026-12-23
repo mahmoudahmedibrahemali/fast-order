@@ -226,3 +226,15 @@ dialog button { width: 100%; margin-top: 18px; }
 .payment-preview-code svg { width: 102px; height: 102px; padding: 10px; border-radius: 8px; background: #f5f6fa; color: #161b24; stroke-width: 1.25; }
 .payment-preview-code span { font-size: 13px; color: var(--muted); }
 .checkout-payment-preview .back { justify-self: center; }
+
+.redotpay-preview-button {
+  min-height: 46px;
+  padding: 0 18px;
+  border: 1px solid #db6b76;
+  border-radius: 8px;
+  background: #3b2634;
+  color: #ffd8dc;
+  font-weight: 750;
+  cursor: pointer;
+}
+.redotpay-preview-button:hover:not(:disabled) { background: #56303e; }
