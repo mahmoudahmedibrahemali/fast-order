@@ -73,7 +73,7 @@ export default function Checkout() {
   }
 
   useEffect(() => {
-    if (order) void refreshOrder(order);
+    if (order && receipt?.id !== order) void refreshOrder(order);
   }, [order]);
 
   return (
@@ -124,6 +124,7 @@ export default function Checkout() {
                   if (result.checkoutUrl) {
                     location.assign(result.checkoutUrl);
                   } else {
+                    setReceipt({ id: result.id, status: "Paid", demo: true });
                     setOrder(result.id);
                   }
                 } catch (err) {

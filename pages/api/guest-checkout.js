@@ -1,6 +1,6 @@
 import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { binanceReady, binancePay } from "../../lib/binance-pay.mjs";
-import { transaction, demo } from "../../lib/db.mjs";
+import { transaction, demo, guestDemo, local } from "../../lib/db.mjs";
 import { perform } from "../../lib/business.mjs";
 import { ensure, integer } from "../../lib/quote.mjs";
 
@@ -41,7 +41,8 @@ async function checkPayment(order) {
 export default async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
   const origin = new URL(process.env.APP_URL || "http://127.0.0.1:3000").origin;
-  const ready = binanceReady() && origin.startsWith("https:");
+  const ready = !guestDemo && !local && binanceReady() && origin.startsWith("https:");
+  const testPayment = guestDemo || (!ready && demo);
   try {
     ensure(req.method === "POST" && req.headers.host === new URL(origin).host, "Invalid request");
     if (req.query.notify) {
@@ -65,7 +66,7 @@ export default async function handler(req, res) {
           (origin.startsWith("https:") ? "; Secure" : ""));
       const quote = await transaction((q) => perform(q, { role: "customer" },
         { ...req.body, credit: false }));
-      return res.json({ ...quote, available: ready || demo, demo: !ready && demo });
+      return res.json({ ...quote, available: ready || testPayment, demo: testPayment });
     }
     ensure(hex(guest), "Review your order first");
     const email = createHash("sha256").update(guest).digest("hex") + "@guest.invalid";
@@ -82,7 +83,7 @@ export default async function handler(req, res) {
         checkoutUrl: status === "Pending payment" ? order.data.binance?.checkoutUrl : undefined,
       });
     }
-    ensure(action === "create" && (ready || demo), "Online payment is currently unavailable");
+    ensure(action === "create" && (ready || testPayment), "Online payment is currently unavailable");
     ensure(hex(req.body.request), "Invalid order reference");
     ensure(Number.isSafeInteger(req.body.total) && req.body.total > 0, "Review your order total");
     const order = await transaction(async (q) => {
@@ -93,7 +94,7 @@ export default async function handler(req, res) {
       const [existing] = await q("select id,status,data from orders where request=$1", buyer.id + "-" + req.body.request);
       if (existing) return existing;
       const { id } = await perform(q, { ...buyer, role: "customer", guest: true },
-        { ...req.body, credit: false }, !ready && demo);
+        { ...req.body, credit: false }, testPayment);
       const [created] = await q("select id,status,data from orders where id=$1", id);
       return created;
     }, true);

@@ -5,7 +5,8 @@
 ## الدفع كضيف
 
 - من المتجر اضغط Continue to checkout لفتح `/checkout`. اختار المنطقة والفصيل واكتب BattleTag المطلوب للتنفيذ. بعد الدفع ارجع لنفس الصفحة لمتابعة حالة الطلب من نفس المتصفح.
-- لتفعيل الدفع الحقيقي بـ USDT، اضبط `APP_URL` على عنوان الموقع العام بـ HTTPS، و`DEMO_AUTO_PAY=0`، وعيّن `BINANCE_PAY_KEY` و`BINANCE_PAY_SECRET` من حساب Binance Pay Merchant في بيئة الخادم. السعر المعروض في صفحة الدفع هو المبلغ المطلوب بـ USDT.
+- لتجربة صفحة الضيف على Vercel، اضبط `APP_URL` على عنوان النشر بـ HTTPS و`GUEST_CHECKOUT_DEMO=1`. في الوضع ده الدفع وهمي، ومن غير `DATABASE_URL` الطلبات تبقى مؤقتة أثناء المعاينة.
+- لتفعيل الدفع الحقيقي بـ USDT، اضبط `APP_URL` على عنوان الموقع العام بـ HTTPS، و`DEMO_AUTO_PAY=0`، و`GUEST_CHECKOUT_DEMO=0`، و`DATABASE_URL` على قاعدة بيانات الطلبات، وعيّن `BINANCE_PAY_KEY` و`BINANCE_PAY_SECRET` من حساب Binance Pay Merchant في بيئة الخادم. السعر المعروض في صفحة الدفع هو المبلغ المطلوب بـ USDT.
 
 ## التشغيل
 
